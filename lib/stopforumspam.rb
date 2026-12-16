@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require 'excon'
+require 'net/http'
 require 'nokogiri'
 
 class StopForumSpam
     class Error < StandardError; end
   
     class Client
-      API_URL = "http://api.stopforumspam.org/api"
+      API_URL = "https://api.stopforumspam.org/api"
 
       def initialize()
       end
@@ -68,10 +68,16 @@ class StopForumSpam
       end
     
       def fetch_stopforumspam_data(type, value)
-        uri = "#{API_URL}?#{type}=#{URI.encode_www_form_component(value)}&xml"
-        response = Excon.get(uri, headers: { "User-Agent" => "Discourse-StopForumSpam-Plugin" })
+        uri = URI("#{API_URL}?#{type}=#{URI.encode_www_form_component(value)}&xml")
+        request = Net::HTTP::Get.new(uri)
+        request["User-Agent"] = "Discourse-StopForumSpam-Plugin"
 
-        response.status == 200 ? response.body : nil
+        response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
+                                   open_timeout: 10, read_timeout: 10) do |http|
+          http.request(request)
+        end
+
+        response.is_a?(Net::HTTPOK) ? response.body : nil
       end
 
     end
